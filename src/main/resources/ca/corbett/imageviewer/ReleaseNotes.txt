@@ -4,7 +4,7 @@ Author: Steve Corbett
 Version 3.4 [2026-12-08] - Maintenance release
   #135 - Bad validation in ImageSetMoveImageAction
   #134 - Allow copy/symlink ops in image set mode
-  #133 - Removed "Preserve date/time on file" preference; modification times are always preserved now
+  #133 - Removed file time preservation option
 
 Version 3.3 [2026-06-22] - Maintenance release
   #125 - Better initial positioning of LogConsole
