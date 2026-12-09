@@ -15,9 +15,9 @@ Features:
 An installer tarball is available for linux-based systems. Just download, extract, and run
 the installer script to install the application:
 
-- [http://www.corbett.ca/apps/ImageViewer-3.3.tar.gz](http://www.corbett.ca/apps/ImageViewer-3.3.tar.gz)
+- [http://www.corbett.ca/apps/ImageViewer-3.4.tar.gz](http://www.corbett.ca/apps/ImageViewer-3.4.tar.gz)
 - Size: 20MB
-- SHA-256: `8fd1e704413e0d58a015472a52f14c6115f68ce448a3fccaa87bbdca610348f6`
+- SHA-256: `TODO sha hash here`
 
 Alternatively, you can clone this repo and build it with Maven (Java 25 or higher required):
 
@@ -28,7 +28,7 @@ mvn package # requires Java 25 or higher!
 
 # Run manually:
 cd target
-java -jar imageviewer-3.3.jar
+java -jar imageviewer-3.4.jar
 ```
 
 If you have [install-scripts](https://github.com/scorbo2/install-scripts) installed and you are running the build

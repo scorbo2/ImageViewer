@@ -6,7 +6,7 @@
 
     <groupId>ca.corbett</groupId>
     <artifactId>imageviewer</artifactId>
-    <version>3.3</version>
+    <version>3.4-SNAPSHOT</version>
 
     <name>imageviewer</name>
     <description>ImageViewer - an extensible image viewer in Java Swing</description>
