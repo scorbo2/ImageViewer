@@ -19,9 +19,6 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.attribute.BasicFileAttributeView;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -184,11 +181,6 @@ public final class ImageOperationHandler {
         List<File> companions = ImageViewerExtensionManager.getInstance().getCompanionFiles(srcFile);
 
         try {
-            // Make a note of the date/time on this file in case we're moving or copying it:
-            BasicFileAttributes view = Files.getFileAttributeView(srcFile.toPath(), BasicFileAttributeView.class)
-                                            .readAttributes();
-            FileTime srcFileCreationTime = view.creationTime();
-
             // If the destination file exists, nuke it (user had a chance to deal with this above):
             if (destFile.exists()) {
                 logger.log(Level.INFO, "{0}: dest file exists; deleting.", opName);
@@ -235,14 +227,16 @@ public final class ImageOperationHandler {
                 break;
             }
 
-            // Modify the target file to have the same creation time as the source file:
-            if (AppConfig.getInstance().isPreserveDateTimeEnabled()
-                    && (operation == ImageOperation.Type.MOVE || operation == ImageOperation.Type.COPY)) {
-                Files.setLastModifiedTime(destFile.toPath(), srcFileCreationTime);
-                for (File f : companions) {
-                    Files.setLastModifiedTime(new File(destDir, f.getName()).toPath(), srcFileCreationTime);
-                }
-            }
+            // Deliberately no timestamp handling here, and please leave it that way.
+            // commons-io's copyFile, copyDirectory, moveFile and moveDirectory all carry the
+            // source file's last-modified time across on their own, for same-volume and
+            // cross-volume transfers alike. A previous revision of this method stamped the
+            // destination with the source file's *creation* time via setLastModifiedTime(),
+            // overwriting a value commons-io had already set correctly - and only did so for
+            // single-image and all-images transfers, letting directory transfers through
+            // unmangled. The "preserve date/time" preference that gated it could therefore only
+            // ever make the outcome worse, so both have been removed. Reintroducing any
+            // timestamp munging here will reproduce that bug.
 
             // Notify ThumbCacheManager:
             ThumbCacheManager.postImageOperation(operation, srcFile, destFile);
