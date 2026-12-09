@@ -342,12 +342,22 @@ public final class MenuManager {
 
     /**
      * Invoked internally to build the image movement menu items based on the current browse mode.
-     * In filesystem mode, these options can be quite complex, and include options for moving,
-     * copying, and linking images or directories to pre-configured locations. In image set mode,
-     * the options are much simpler, just allowing moving or copying the current image to another
-     * image set. In filesystem mode, the individual operations of move, copy, and link can all
-     * be enabled or disabled in application settings. Image set operations currently
-     * cannot be disabled.
+     * <p>
+     * In filesystem mode, these options are quite broad: single images, whole selections, and
+     * entire directories may each be moved, copied, or symlinked to a pre-configured Quick Move
+     * destination. Each of the move, copy, and link families can individually be enabled or
+     * disabled via application settings.
+     * </p>
+     * <p>
+     * In image set mode, the options are narrower - see
+     * {@link #buildImageSetMovementMenuItems(List)} for exactly what is offered there and, more
+     * importantly, what is deliberately left out and why.
+     * </p>
+     * <p>
+     * The "enable image move/copy/link operations" preferences govern <b>file system</b>
+     * mutations only. Image-set membership operations merely edit which sets reference a file,
+     * so they are not governed by those settings in either browse mode.
+     * </p>
      */
     public List<JMenuItem> buildImageMovementMenuItems() {
         List<JMenuItem> menuList = new ArrayList<>();
@@ -417,8 +427,7 @@ public final class MenuManager {
         }
 
         else {
-            menuList.add(new JMenuItem(new ImageSetMoveImageAction(true)));
-            menuList.add(new JMenuItem(new ImageSetMoveImageAction(false)));
+            buildImageSetMovementMenuItems(menuList);
         }
 
         return menuList;
@@ -469,21 +478,133 @@ public final class MenuManager {
     }
 
     /**
+     * Invoked internally to build the image movement menu items for image set browse mode.
+     * <p>
+     * Two fundamentally different kinds of operation are offered here, and they deliberately
+     * share no configuration:
+     * </p>
+     * <ul>
+     *     <li><b>Set membership operations</b> - moving or copying the current image between
+     *     image sets. These only edit which sets reference a file; not a single byte is written
+     *     to disk. They are intentionally <i>not</i> gated by the "enable image move/copy/link
+     *     operations" preferences, which govern file system mutations. Those actions share a
+     *     verb with the file system operations, but they are not the same operation, so there is
+     *     no conflict to resolve.</li>
+     *     <li><b>File system operations</b> - copying or symlinking the current image either to
+     *     a pre-configured Quick Move destination or to an arbitrary directory of the user's
+     *     choosing. These are the same operations, dispatched through the same actions, as in
+     *     filesystem browse mode - so they honour the same enable-copy and enable-link
+     *     preferences, and re-purpose the same Quick Move destination tree.</li>
+     * </ul>
+     * <p>
+     *     <b>Move-to-directory is deliberately absent, and this is not an oversight.</b>
+     *     A move is the one single-image operation whose post-processing assumes filesystem
+     *     browsing. On success, ImageOperationHandler.moveImage() calls
+     *     MainWindow.selectedImageRemoved(), which while browsing image sets drops the current
+     *     thumbnail out of the visible set - in the same breath in which
+     *     ImageSetManager.imageMoved() re-points that very same set at the file's new location.
+     *     Those two outcomes contradict one another, and deciding which should win is a design
+     *     question rather than an implementation detail. Presenting a move option here today
+     *     would offer an operation that appears to undo itself in the image set panel.
+     * </p>
+     * <p>
+     *     Copy and symlink do not suffer from this: neither touches the set's membership, and
+     *     neither is followed by a selectedImageRemoved() call.
+     * </p>
+     * <p>
+     *     Bulk payloads are absent for a related reason: an image set's members have no shared
+     *     source directory, so the batch name-conflict resolution and bookkeeping that make
+     *     "all images in this directory" and "this directory" coherent in filesystem mode have
+     *     no meaningful analogue here.
+     * </p>
+     */
+    private void buildImageSetMovementMenuItems(List<JMenuItem> menuList) {
+        // Set membership operations. Untouched by the file system operation preferences - see above.
+        menuList.add(new JMenuItem(new ImageSetMoveImageAction(true)));
+        menuList.add(new JMenuItem(new ImageSetMoveImageAction(false)));
+
+        QuickMoveManager.TreeNode rootNode = QuickMoveManager.getInstance().getRootNode();
+
+        if (AppConfig.getInstance().isQuickCopyEnabled()) {
+            addQuickMoveDestinationMenu(menuList, "Copy this image...",
+                    ImageOperation.copySingleImage(), rootNode);
+            addArbitraryDirectoryMenuItem(menuList, "Copy this image to directory...",
+                    ImageOperation.copySingleImage());
+        }
+
+        if (AppConfig.getInstance().isQuickLinkEnabled()) {
+            addQuickMoveDestinationMenu(menuList, "Link this image...",
+                    ImageOperation.linkSingleImage(), rootNode);
+            addArbitraryDirectoryMenuItem(menuList, "Link this image to directory...",
+                    ImageOperation.linkSingleImage());
+        }
+
+        // Destination configuration is reachable from either browse mode now that both of them
+        // offer Quick Move menus - a user with nothing configured would otherwise see bare menus.
+        menuList.add(new JMenuItem(new QuickMoveEditAction()));
+    }
+
+    /**
+     * Invoked internally to add a submenu of pre-configured Quick Move destinations for the given
+     * single-image operation. When the user has not configured any destinations, no menu is added
+     * at all rather than an empty one - callers are expected to pair this with an
+     * {@link #addArbitraryDirectoryMenuItem(List, String, ImageOperation)} so the operation stays
+     * reachable.
+     */
+    private static void addQuickMoveDestinationMenu(List<JMenuItem> menuList, String label,
+                                                    ImageOperation imageOp,
+                                                    QuickMoveManager.TreeNode rootNode) {
+        if (rootNode == null || rootNode.getChildCount() == 0) {
+            return;
+        }
+
+        JMenu menu = new JMenu(label);
+        // The arbitrary-directory route is offered as a sibling of this menu rather than buried
+        // inside it, so that it survives having no configured destinations.
+        buildImageOperationMenuRecursive(rootNode, rootNode, menu, imageOp, false);
+        menuList.add(menu);
+    }
+
+    /**
+     * Invoked internally to add a menu item performing the given operation against a destination
+     * directory the user picks themselves. The operation is intentionally left with a null
+     * destination, which is the signal ImageOperationAction uses to present a directory chooser.
+     */
+    private static void addArbitraryDirectoryMenuItem(List<JMenuItem> menuList, String label,
+                                                      ImageOperation imageOp) {
+        menuList.add(new JMenuItem(new ImageOperationAction(label, imageOp)));
+    }
+
+    /**
      * Invoked internally to recurse through the given tree node and generate menu items as
-     * appropriate for the given ImageOperation into the given JMenu. This is only invoked
-     * in filesystem browse mode.
-     *
-     * @param node    The QuickMoveManager.TreeNode in question
-     * @param menu    The JMenu which will receive all menu items.
-     * @param imageOp The ImageOperation to perform when a menu item is selected.
+     * appropriate for the given ImageOperation into the given JMenu. An arbitrary-directory
+     * "To directory..." option is appended at the root level.
      */
     private static void buildImageOperationMenuRecursive(QuickMoveManager.TreeNode rootNode, QuickMoveManager.TreeNode node, JMenu menu, ImageOperation imageOp) {
+        buildImageOperationMenuRecursive(rootNode, node, menu, imageOp, true);
+    }
+
+    /**
+     * Invoked internally to recurse through the given tree node and generate menu items as
+     * appropriate for the given ImageOperation into the given JMenu.
+     *
+     * @param rootNode                    The root of the Quick Move destination tree, used to
+     *                                    recognise when recursion has reached the top level.
+     * @param node                        The QuickMoveManager.TreeNode in question
+     * @param menu                        The JMenu which will receive all menu items.
+     * @param imageOp                     The ImageOperation to perform when a menu item is selected.
+     * @param includeArbitraryDirectory   Whether to append a "To directory..." item at the root
+     *                                    level. Callers that already offer their own explicit
+     *                                    arbitrary-directory item pass false to avoid presenting
+     *                                    the same escape hatch twice.
+     */
+    private static void buildImageOperationMenuRecursive(QuickMoveManager.TreeNode rootNode, QuickMoveManager.TreeNode node, JMenu menu, ImageOperation imageOp, boolean includeArbitraryDirectory) {
         if (node != null && node.getChildCount() > 0) {
             for (int i = 0; i < node.getChildCount(); i++) {
                 QuickMoveManager.TreeNode childNode = (QuickMoveManager.TreeNode)node.getChildAt(i);
                 if (childNode.getChildCount() > 0) {
                     JMenu subMenu = new JMenu(childNode.toString());
-                    buildImageOperationMenuRecursive(rootNode, childNode, subMenu, imageOp);
+                    buildImageOperationMenuRecursive(rootNode, childNode, subMenu, imageOp, includeArbitraryDirectory);
                     menu.add(subMenu);
                 }
                 else if (childNode.getDirectory() != null) {
@@ -495,7 +616,7 @@ public final class MenuManager {
 
             // If we're at the root level, also add an option for performing this operation
             // to some arbitrary directory:
-            if (node == rootNode) {
+            if (includeArbitraryDirectory && node == rootNode) {
                 menu.add(new JMenuItem(new ImageOperationAction("To directory...", imageOp)));
             }
         }

@@ -19,9 +19,6 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.attribute.BasicFileAttributeView;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -184,11 +181,6 @@ public final class ImageOperationHandler {
         List<File> companions = ImageViewerExtensionManager.getInstance().getCompanionFiles(srcFile);
 
         try {
-            // Make a note of the date/time on this file in case we're moving or copying it:
-            BasicFileAttributes view = Files.getFileAttributeView(srcFile.toPath(), BasicFileAttributeView.class)
-                                            .readAttributes();
-            FileTime srcFileCreationTime = view.creationTime();
-
             // If the destination file exists, nuke it (user had a chance to deal with this above):
             if (destFile.exists()) {
                 logger.log(Level.INFO, "{0}: dest file exists; deleting.", opName);
@@ -235,14 +227,16 @@ public final class ImageOperationHandler {
                 break;
             }
 
-            // Modify the target file to have the same creation time as the source file:
-            if (AppConfig.getInstance().isPreserveDateTimeEnabled()
-                    && (operation == ImageOperation.Type.MOVE || operation == ImageOperation.Type.COPY)) {
-                Files.setLastModifiedTime(destFile.toPath(), srcFileCreationTime);
-                for (File f : companions) {
-                    Files.setLastModifiedTime(new File(destDir, f.getName()).toPath(), srcFileCreationTime);
-                }
-            }
+            // Deliberately no timestamp handling here, and please leave it that way.
+            // commons-io's copyFile, copyDirectory, moveFile and moveDirectory all carry the
+            // source file's last-modified time across on their own, for same-volume and
+            // cross-volume transfers alike. A previous revision of this method stamped the
+            // destination with the source file's *creation* time via setLastModifiedTime(),
+            // overwriting a value commons-io had already set correctly - and only did so for
+            // single-image and all-images transfers, letting directory transfers through
+            // unmangled. The "preserve date/time" preference that gated it could therefore only
+            // ever make the outcome worse, so both have been removed. Reintroducing any
+            // timestamp munging here will reproduce that bug.
 
             // Notify ThumbCacheManager:
             ThumbCacheManager.postImageOperation(operation, srcFile, destFile);
@@ -261,6 +255,26 @@ public final class ImageOperationHandler {
         }
 
         return NameConflictDialog.Result.SUCCESS;
+    }
+
+    /**
+     * Invoked internally to determine the source directory to record against a single-image
+     * operation. The image file's own parent directory is the only defensible answer, and it
+     * holds true in every browse mode.
+     * <p>
+     *     Do not substitute {@code MainWindow.getCurrentDirectory()} for this. That value is the
+     *     file system tree's current selection, which is unrelated to the selected image while
+     *     browsing image sets, and is {@code null} until a directory has actually been chosen -
+     *     MainWindow.loadUIState() explicitly permits a null startup directory. LastImageOperation
+     *     rejects a null source by throwing, so routing these operations through the directory
+     *     tree turns perfectly ordinary menu items into a crash before any work is done.
+     * </p>
+     *
+     * @param imageFile The image file about to be copied, symlinked, or moved.
+     * @return The directory in which the given file currently resides.
+     */
+    private static File singleImageSourceDir(File imageFile) {
+        return imageFile.getParentFile();
     }
 
     /**
@@ -283,7 +297,7 @@ public final class ImageOperationHandler {
         lastOperation = new LastImageOperation(ImageOperation.Type.MOVE,
                                                ImageOperation.Payload.SINGLE_IMAGE,
                                                destDir,
-                                               MainWindow.getInstance().getCurrentDirectory());
+                                               singleImageSourceDir(currentImage.getImageFile()));
 
         // Get the currently showing image:
         if (handleSingleFileOperation(currentImage.getImageFile(), destDir, false,
@@ -411,7 +425,7 @@ public final class ImageOperationHandler {
         lastOperation = new LastImageOperation(ImageOperation.Type.COPY,
                                                ImageOperation.Payload.SINGLE_IMAGE,
                                                destDir,
-                                               MainWindow.getInstance().getCurrentDirectory());
+                                               singleImageSourceDir(currentImage.getImageFile()));
 
         File srcFile = currentImage.getImageFile();
         if (handleSingleFileOperation(srcFile, destDir, false,
@@ -542,10 +556,13 @@ public final class ImageOperationHandler {
         // This is debatable, but even if the operation fails or is canceled via the
         // name conflict dialog, I think it should still count as the last
         // thing you did (or tried to do):
-        lastOperation = new LastImageOperation(ImageOperation.Type.COPY,
+        // Type must be SYMLINK, not COPY: repeat-and-undo consult this record to decide what
+        // to do next, and labelling a symlink as a copy makes "repeat last operation" quietly
+        // perform the wrong kind of transfer.
+        lastOperation = new LastImageOperation(ImageOperation.Type.SYMLINK,
                                                ImageOperation.Payload.SINGLE_IMAGE,
                                                destDir,
-                                               MainWindow.getInstance().getCurrentDirectory());
+                                               singleImageSourceDir(currentImage.getImageFile()));
 
         File srcFile = currentImage.getImageFile();
         if (handleSingleFileOperation(srcFile, destDir, false,

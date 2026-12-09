@@ -150,7 +150,6 @@ public class AppConfig extends AppProperties<ImageViewerExtension> {
     private BooleanProperty enableQuickMoveProp;
     private BooleanProperty enableQuickCopyProp;
     private BooleanProperty enableQuickLinkProp;
-    private BooleanProperty preserveDateTimeProp;
 
     private EnumProperty<ThumbSize> thumbSizeProp;
     private EnumProperty<ThumbPageSize> thumbPageSizeProp;
@@ -476,11 +475,6 @@ public class AppConfig extends AppProperties<ImageViewerExtension> {
 
     public boolean isQuickLinkEnabled() {
         return enableQuickLinkProp.getValue();
-    }
-
-    public boolean isPreserveDateTimeEnabled() {
-        logger.info("preserveDateTime: " + preserveDateTimeProp.getValue());
-        return preserveDateTimeProp.getValue();
     }
 
     public KeyStroke getRenameKeyStroke() {
@@ -954,9 +948,6 @@ public class AppConfig extends AppProperties<ImageViewerExtension> {
         list.add(enableQuickCopyProp);
         enableQuickLinkProp = new BooleanProperty(PREFIX + "enableQuickLink", "Enable image link operations", true);
         list.add(enableQuickLinkProp);
-        preserveDateTimeProp = new BooleanProperty("Quick Move.File time preservation.preserveFileTime",
-                                                   "Preserve date/time on file when moving/copying", true);
-        list.add(preserveDateTimeProp);
         return list;
     }
 
