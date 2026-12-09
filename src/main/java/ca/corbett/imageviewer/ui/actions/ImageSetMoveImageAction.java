@@ -65,6 +65,7 @@ public class ImageSetMoveImageAction extends EnhancedAction {
                                                 .findOrCreateImageSet(dialog.getSelectedPath());
             if (sourceSet.equals(destinationSet)) {
                 MainWindow.getInstance().showMessageDialog(getTooltip(), "Source and destination are the same.");
+                return;
             }
 
             String opName = removeSourceImage ? "moveImageToImageSet" : "copyImageToImageSet";
