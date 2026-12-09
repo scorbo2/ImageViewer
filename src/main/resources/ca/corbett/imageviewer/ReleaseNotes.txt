@@ -2,6 +2,7 @@ ImageViewer Release Notes
 Author: Steve Corbett
 
 Version 3.4 [2026-12-08] - Maintenance release
+  #131 - Confirm before deleting an image set (reports how many sets/images would be removed)
   #135 - Bad validation in ImageSetMoveImageAction
   #134 - Allow copy/symlink ops in image set mode
   #133 - Removed file time preservation option
