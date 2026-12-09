@@ -2,7 +2,7 @@ ImageViewer Release Notes
 Author: Steve Corbett
 
 Version 3.4 [2026-12-08] - Maintenance release
-  TODO release notes here
+  #134 - Allow copy/symlink ops in image set mode
 
 Version 3.3 [2026-06-22] - Maintenance release
   #125 - Better initial positioning of LogConsole
