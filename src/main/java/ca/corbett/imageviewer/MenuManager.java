@@ -498,16 +498,18 @@ public final class MenuManager {
      * </ul>
      * <p>
      *     <b>Move-to-directory is deliberately absent, and this is not an oversight.</b>
-     *     Every image operation is recorded as the "last operation" so the Repeat and Undo
-     *     extension can replay it, and that record captures its source directory via
-     *     {@code MainWindow.getCurrentDirectory()} - which is the file system tree's current
-     *     directory <i>regardless of browse mode</i>, and therefore stale and meaningless while
-     *     browsing image sets. For a copy or a symlink this is harmless, because undoing those
-     *     only needs the list of files that were created. Undoing a move means relocating files
-     *     <i>back into</i> that recorded source directory, which while browsing image sets would
-     *     quietly relocate the user's image into some unrelated directory they last visited.
-     *     Until {@code LastImageOperation} learns to carry a genuine per-operation source, a
-     *     move option here would be a data-misplacement bug rather than a feature.
+     *     A move is the one single-image operation whose post-processing assumes filesystem
+     *     browsing. On success, ImageOperationHandler.moveImage() calls
+     *     MainWindow.selectedImageRemoved(), which while browsing image sets drops the current
+     *     thumbnail out of the visible set - in the same breath in which
+     *     ImageSetManager.imageMoved() re-points that very same set at the file's new location.
+     *     Those two outcomes contradict one another, and deciding which should win is a design
+     *     question rather than an implementation detail. Presenting a move option here today
+     *     would offer an operation that appears to undo itself in the image set panel.
+     * </p>
+     * <p>
+     *     Copy and symlink do not suffer from this: neither touches the set's membership, and
+     *     neither is followed by a selectedImageRemoved() call.
      * </p>
      * <p>
      *     Bulk payloads are absent for a related reason: an image set's members have no shared
@@ -586,6 +588,8 @@ public final class MenuManager {
      * Invoked internally to recurse through the given tree node and generate menu items as
      * appropriate for the given ImageOperation into the given JMenu.
      *
+     * @param rootNode                    The root of the Quick Move destination tree, used to
+     *                                    recognise when recursion has reached the top level.
      * @param node                        The QuickMoveManager.TreeNode in question
      * @param menu                        The JMenu which will receive all menu items.
      * @param imageOp                     The ImageOperation to perform when a menu item is selected.
