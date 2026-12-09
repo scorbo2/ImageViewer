@@ -43,7 +43,7 @@ public class ImageSetRenameAction extends EnhancedAction {
         ImageSetManager imageSetManager = MainWindow.getInstance().getImageSetManager();
         if (imageSetManager.isBranchLocked(selectedPath)) {
             MainWindow.getInstance().showMessageDialog("Move image set",
-                                                       "One ore more image sets in this branch of "
+                                                       "One or more image sets in this branch of "
                                                                + "the tree are locked and cannot be moved.");
             return;
         }
