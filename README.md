@@ -17,7 +17,7 @@ the installer script to install the application:
 
 - [http://www.corbett.ca/apps/ImageViewer-3.4.tar.gz](http://www.corbett.ca/apps/ImageViewer-3.4.tar.gz)
 - Size: 20MB
-- SHA-256: `TODO sha hash here`
+- SHA-256: `a440cec505e0fddea0b704e02e5c4939b288594d8370822b000c9a84be690001`
 
 Alternatively, you can clone this repo and build it with Maven (Java 25 or higher required):
 
